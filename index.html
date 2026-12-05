@@ -40,7 +40,7 @@ header p{margin:6px 0 0;color:var(--mute)}
 </style>
 <header>
   <h1>Guess the baby's name</h1>
-  <p>First name, then middle name. Six tries each.</p>
+  <p>First name, then middle name. Guess as many times as you like.</p>
 </header>
 
 <style>
@@ -68,7 +68,8 @@ header p{margin:6px 0 0;color:var(--mute)}
 
 <style>
 .game{display:flex;flex-direction:column;gap:14px;flex:1}
-.board{display:grid;gap:6px;width:min(100%,calc(var(--n)*58px));margin:0 auto}
+.board{display:grid;gap:6px;width:min(100%,calc(var(--n)*58px));margin:0 auto;max-height:min(52dvh,430px);overflow-y:auto;padding:2px}
+.giveup{align-self:center;padding:8px 18px;min-height:44px}
 .row{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px}
 .row.shake{animation:shake .35s}
 @keyframes shake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
@@ -88,6 +89,7 @@ header p{margin:6px 0 0;color:var(--mute)}
   <div class="steps" id="steps"></div>
   <p class="label" id="label"></p>
   <div class="board" id="board"></div>
+  <button class="btn ghost giveup" id="giveup" type="button" hidden>I give up</button>
   <div class="kb" id="kb"></div>
 </section>
 
@@ -138,8 +140,9 @@ const SHARE_URL = "";
 const ENC = ["=UkUPR0TFhEV", "IBVRT9kS"]; // hidden so the answer isn't plain text in the page
 const ANS = ENC.map(s => atob(s.split("").reverse().join("")));
 const LABELS = ["First name", "Middle name"];
-const TRIES = 6, KEY = "baby-name-wordle-v1";
+const GIVEUP_AFTER = 3, KEY = "baby-name-wordle-v1"; // "I give up" appears after this many guesses
 const $ = id => document.getElementById(id);
+const result = b => b.won ? b.g.length + (b.g.length === 1 ? " try" : " tries") : "gave up";
 
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
@@ -166,7 +169,7 @@ function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add
 function renderSteps() {
   $("steps").innerHTML = S.b.map((b, i) => {
     const st = b.won ? "won" : b.done ? "lost" : "";
-    const txt = b.done ? (b.won ? b.g.length + "/6" : "X/6") : ANS[i].length + " letters";
+    const txt = b.done ? result(b) : ANS[i].length + " letters";
     return `<button class="step ${st} ${S.view === i ? "on" : ""}" data-i="${i}" type="button">${LABELS[i]} · ${txt}</button>`;
   }).join("");
 }
@@ -175,7 +178,9 @@ function renderBoard(lastFlip) {
   const i = S.view, a = ANS[i], b = S.b[i], n = a.length;
   const brd = $("board"); brd.style.setProperty("--n", n);
   let html = "";
-  for (let r = 0; r < TRIES; r++) {
+  const active = i === S.cur && !b.done;
+  const rows = Math.max(6, b.g.length + (active ? 1 : 0));
+  for (let r = 0; r < rows; r++) {
     let cells = "";
     if (r < b.g.length) {
       const res = score(b.g[r], a);
@@ -188,7 +193,9 @@ function renderBoard(lastFlip) {
     html += `<div class="row" ${r === b.g.length ? 'id="active"' : ""}>${cells}</div>`;
   }
   brd.innerHTML = html;
-  $("label").textContent = i === S.cur && !b.done ? `${LABELS[i]} — ${n} letters, ${TRIES - b.g.length} tries left` : `${LABELS[i]} — ${b.won ? "solved!" : "out of tries"}`;
+  brd.scrollTop = brd.scrollHeight;
+  $("label").textContent = active ? `${LABELS[i]} — ${n} letters · guess ${b.g.length + 1}` : `${LABELS[i]} — ${b.won ? "solved!" : "gave up"}`;
+  $("giveup").hidden = !(active && b.g.length >= GIVEUP_AFTER);
   renderKeys();
 }
 
@@ -228,17 +235,28 @@ function submit() {
   b.g.push(g); input = "";
   log("guess", { board: LABELS[i], guess: g, attempt: b.g.length, pattern: res.map(c => c === "ok" ? "G" : c === "near" ? "Y" : "-").join("") });
   if (g === a) { b.done = b.won = true; log("solved", { board: LABELS[i], attempt: b.g.length }); }
-  else if (b.g.length >= TRIES) { b.done = true; log("missed", { board: LABELS[i] }); }
   save(); render(true);
-  if (b.done) {
-    const delay = a.length * 90 + 600;
-    if (i === 0) {
-      setTimeout(() => { toast(b.won ? "Got it! Now the middle name" : "On to the middle name"); S.cur = 1; S.view = 1; save(); render(); }, delay);
-    } else {
-      S.cur = 2; save();
-      setTimeout(finish, delay);
-    }
+  if (b.done) advance(i, a.length * 90 + 600);
+}
+
+function advance(i, delay) {
+  const b = S.b[i];
+  if (i === 0) {
+    setTimeout(() => { toast(b.won ? "Got it! Now the middle name" : "On to the middle name"); S.cur = 1; S.view = 1; save(); render(); }, delay);
+  } else {
+    S.cur = 2; save();
+    setTimeout(finish, delay);
   }
+}
+
+function giveUp() {
+  const i = S.cur, b = S.b[i];
+  if (i > 1 || b.done) return;
+  if (!confirm(`Give up on the ${LABELS[i].toLowerCase()}?`)) return;
+  b.done = true; input = "";
+  log("missed", { board: LABELS[i], attempt: b.g.length }); // shows as "missed" in the Sheet
+  save(); render();
+  advance(i, 300);
 }
 
 function emojiGrid(i) {
@@ -247,7 +265,7 @@ function emojiGrid(i) {
 function shareText() {
   let url = SHARE_URL;
   if (!url) { try { if (window.top === window && /^https?:/.test(location.href)) url = location.href.split("#")[0]; } catch (e) {} }
-  const t = i => S.b[i].won ? S.b[i].g.length + "/6" : "X/6";
+  const t = i => result(S.b[i]);
   return `👶 Baby Name Wordle\n${LABELS[0]} ${t(0)}\n${emojiGrid(0)}\n\n${LABELS[1]} ${t(1)}\n${emojiGrid(1)}` + (url ? `\n\n${url}` : "");
 }
 
@@ -257,7 +275,7 @@ function finish(fresh = true) {
   $("bigName").textContent = ANS.map(cap).join(" ");
   const both = S.b.every(b => b.won), none = S.b.every(b => !b.won);
   $("doneMsg").textContent = (S.name ? S.name + ", " : "") + (both ? "you guessed both names!" : none ? "now you know!" : "you got one of them!");
-  $("score").innerHTML = S.b.map((b, i) => `<div><b>${b.won ? b.g.length + "/6" : "X/6"}</b><span>${LABELS[i]}</span></div>`).join("");
+  $("score").innerHTML = S.b.map((b, i) => `<div><b>${result(b)}</b><span>${LABELS[i]}</span></div>`).join("");
   $("shareText").textContent = shareText();
   let st = "";
   for (let k = 0; k < 26; k++) { const x = (k * 151) % 400, y = (k * 67) % 200, r = 1.5 + (k % 4); st += `<circle cx="${x}" cy="${y}" r="${r}"/>`; }
@@ -271,6 +289,7 @@ $("gate").addEventListener("submit", e => {
   S.name = v; save(); log("start");
   $("gate").hidden = true; $("game").hidden = false; render();
 });
+$("giveup").addEventListener("click", giveUp);
 $("kb").addEventListener("click", e => { const k = e.target.closest("[data-k]"); if (k) press(k.dataset.k); });
 $("steps").addEventListener("click", e => { const s = e.target.closest("[data-i]"); if (s) { S.view = +s.dataset.i; renderBoard(); renderSteps(); } });
 document.addEventListener("keydown", e => {

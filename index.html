@@ -77,6 +77,7 @@ header p{margin:6px 0 0;color:var(--mute)}
 .tile.f{border-color:var(--mute)}
 .tile.ok,.tile.near,.tile.no{color:#fff;border-color:transparent;animation:flip .45s both}
 .tile.ok{background:var(--ok)}.tile.near{background:var(--near)}.tile.no{background:var(--no)}
+.tile.ans{background:var(--acc);color:var(--accInk);border-color:transparent;animation:flip .45s both}
 @keyframes flip{0%{transform:rotateX(90deg)}100%{transform:none}}
 .label{text-align:center;color:var(--mute);font-weight:800;font-size:14px;margin:0}
 .kb{display:flex;flex-direction:column;gap:7px;margin-top:auto}
@@ -179,13 +180,16 @@ function renderBoard(lastFlip) {
   const brd = $("board"); brd.style.setProperty("--n", n);
   let html = "";
   const active = i === S.cur && !b.done;
-  const rows = Math.max(6, b.g.length + (active ? 1 : 0));
+  const gaveUp = b.done && !b.won;
+  const rows = Math.max(6, b.g.length + (active || gaveUp ? 1 : 0));
   for (let r = 0; r < rows; r++) {
     let cells = "";
     if (r < b.g.length) {
       const res = score(b.g[r], a);
       cells = res.map((c, k) => `<div class="tile ${c}" style="animation-delay:${lastFlip && r === b.g.length - 1 ? k * 90 : 0}ms">${b.g[r][k]}</div>`).join("");
-    } else if (r === b.g.length && !b.done && i === S.cur) {
+    } else if (r === b.g.length && gaveUp) {
+      cells = [...a].map((L, k) => `<div class="tile ans" style="animation-delay:${k * 90}ms">${L}</div>`).join("");
+    } else if (r === b.g.length && active) {
       for (let k = 0; k < n; k++) cells += `<div class="tile ${input[k] ? "f" : ""}">${input[k] || ""}</div>`;
     } else {
       cells = `<div class="tile"></div>`.repeat(n);
@@ -256,7 +260,7 @@ function giveUp() {
   b.done = true; input = "";
   log("missed", { board: LABELS[i], attempt: b.g.length }); // shows as "missed" in the Sheet
   save(); render();
-  advance(i, 300);
+  advance(i, ANS[i].length * 90 + 2200); // pause so they can see the answer row
 }
 
 function emojiGrid(i) {

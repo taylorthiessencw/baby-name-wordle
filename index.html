@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guess the Baby's Name</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE  tender, playful, made for family
+   IDEA   a birth announcement that hides the name in letter tiles
+   PICTURE the tile board itself, then the revealed name as the card
+   COLOUR white / deep night, nursery blue accent, classic green + gold tiles
+   TYPE   Fredoka for titles and tiles, Nunito for text
+   LAYOUT one centred column: title, board, keyboard */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121c27);--ink:light-dark(#1b2633,#eef2f6);--mute:light-dark(#5d6b7a,#9fb0c1);--line:light-dark(#d3dbe4,#34465a);--acc:light-dark(#2f5d8a,#8fb8e3);--accInk:light-dark(#fff,#0f1a26);--ok:#4f9a6a;--near:#cf9b1c;--no:light-dark(#7c8794,#3a4856);--key:light-dark(#e4eaf0,#26364a);--card:light-dark(#eef4fa,#1a2838)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,.tile,.big{font-family:Fredoka,Nunito,sans-serif;font-weight:600}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:20px 16px 28px;display:flex;flex-direction:column;gap:16px;min-height:100dvh}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+header{text-align:center}
+header h1{font-size:clamp(28px,7vw,40px);line-height:1.05;margin:0;text-wrap:balance}
+header p{margin:6px 0 0;color:var(--mute)}
+.steps{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.step{border:2px solid var(--line);background:none;border-radius:999px;padding:6px 14px;font-weight:800;font-size:14px;color:var(--mute);min-height:40px}
+.step.on{border-color:var(--acc);color:var(--acc)}
+.step.won{border-color:var(--ok);color:var(--ok)}
+.step.lost{border-color:var(--no);color:var(--mute)}
+</style>
+<header>
+  <h1>Guess the baby's name</h1>
+  <p>First name, then middle name. Six tries each.</p>
+</header>
+
+<style>
+.gate{background:var(--card);border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:12px}
+.gate h2{margin:0;font-size:24px;line-height:1.1}
+.gate p{margin:0;color:var(--mute)}
+.gate input{font:inherit;font-size:18px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);min-height:48px}
+.btn{background:var(--acc);color:var(--accInk);border:0;border-radius:12px;padding:12px 18px;font-weight:800;min-height:48px}
+.btn.ghost{background:none;color:var(--acc);border:2px solid var(--acc)}
+.how{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+.how span{display:inline-flex;align-items:center;gap:6px}
+.how i{width:18px;height:18px;border-radius:4px;display:inline-block}
+</style>
+<form class="gate" id="gate">
+  <h2>Who's playing?</h2>
+  <p>Enter your name so we can see how everyone did.</p>
+  <input id="who" autocomplete="name" maxlength="40" placeholder="e.g. Grandma Sue" aria-label="Your name" required>
+  <button class="btn" type="submit">Start</button>
+  <div class="how">
+    <span><i style="background:var(--ok)"></i>Right letter, right spot</span>
+    <span><i style="background:var(--near)"></i>In the name, wrong spot</span>
+    <span><i style="background:var(--no)"></i>Not in the name</span>
+  </div>
+</form>
+
+<style>
+.game{display:flex;flex-direction:column;gap:14px;flex:1}
+.board{display:grid;gap:6px;width:min(100%,calc(var(--n)*58px));margin:0 auto}
+.row{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px}
+.row.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
+.tile{aspect-ratio:1;display:grid;place-items:center;border:2px solid var(--line);border-radius:8px;font-size:clamp(18px,5.5vw,28px);text-transform:uppercase;line-height:1}
+.tile.f{border-color:var(--mute)}
+.tile.ok,.tile.near,.tile.no{color:#fff;border-color:transparent;animation:flip .45s both}
+.tile.ok{background:var(--ok)}.tile.near{background:var(--near)}.tile.no{background:var(--no)}
+@keyframes flip{0%{transform:rotateX(90deg)}100%{transform:none}}
+.label{text-align:center;color:var(--mute);font-weight:800;font-size:14px;margin:0}
+.kb{display:flex;flex-direction:column;gap:7px;margin-top:auto}
+.kr{display:flex;gap:5px;justify-content:center}
+.k{flex:1 1 0;max-width:44px;min-height:54px;border:0;border-radius:8px;background:var(--key);font-weight:800;font-size:15px;padding:0;text-transform:uppercase}
+.k.wide{max-width:68px;flex:1.5 1 0;font-size:13px}
+.k.ok{background:var(--ok);color:#fff}.k.near{background:var(--near);color:#fff}.k.no{background:var(--no);color:light-dark(#fff,#9fb0c1)}
+</style>
+<section class="game" id="game" hidden>
+  <div class="steps" id="steps"></div>
+  <p class="label" id="label"></p>
+  <div class="board" id="board"></div>
+  <div class="kb" id="kb"></div>
+</section>
+
+<style>
+.done{display:flex;flex-direction:column;gap:16px;text-align:center}
+.reveal{background:var(--acc);color:var(--accInk);border-radius:24px;padding:28px 20px;position:relative;overflow:hidden}
+.reveal p{margin:0;font-weight:800;opacity:.85}
+.big{font-size:clamp(40px,12vw,60px);line-height:1.02;margin:10px 0 6px;animation:rise .8s both}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+.reveal svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.25}
+.score{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.score div{background:var(--card);border-radius:16px;padding:14px}
+.score b{display:block;font-family:Fredoka,sans-serif;font-size:30px;line-height:1.1}
+.score span{color:var(--mute);font-size:14px;font-weight:600}
+.share{display:flex;flex-direction:column;gap:10px}
+.share pre{margin:0;text-align:left;background:var(--card);border-radius:14px;padding:14px;font:15px/1.4 ui-monospace,Menlo,monospace;white-space:pre-wrap}
+</style>
+<section class="done" id="done" hidden>
+  <div class="reveal">
+    <svg viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="currentColor" id="stars"></g></svg>
+    <p>Welcome to the family</p>
+    <div class="big" id="bigName"></div>
+    <p id="doneMsg"></p>
+  </div>
+  <div class="score" id="score"></div>
+  <div class="share">
+    <pre id="shareText"></pre>
+    <button class="btn" id="copy" type="button">Copy my results</button>
+  </div>
+</section>
+
+<style>
+.toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:800;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+</style>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+</div>
+<script>
+{
+// ---- Settings -------------------------------------------------------
+// Paste your Google Apps Script web-app URL here to log every play to your Sheet.
+const LOG_URL = "";
+// The link people should open (added to shared results). Leave "" to use the page address.
+const SHARE_URL = "";
+// --------------------------------------------------------------------
+
+const ENC = ["=UkUPR0TFhEV", "IBVRT9kS"]; // hidden so the answer isn't plain text in the page
+const ANS = ENC.map(s => atob(s.split("").reverse().join("")));
+const LABELS = ["First name", "Middle name"];
+const TRIES = 6, KEY = "baby-name-wordle-v1";
+const $ = id => document.getElementById(id);
+
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+if (!S || !S.b) S = { name: "", sid: Math.random().toString(36).slice(2, 10), b: [{ g: [], done: false, won: false }, { g: [], done: false, won: false }], cur: 0, view: 0 };
+let input = "";
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+function log(event, extra) {
+  if (!LOG_URL) return;
+  const body = Object.assign({ name: S.name, sid: S.sid, event }, extra || {});
+  fetch(LOG_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(body) }).catch(() => {});
+}
+
+function score(g, a) {
+  const r = Array(a.length).fill("no"), left = {};
+  for (let i = 0; i < a.length; i++) { if (g[i] === a[i]) r[i] = "ok"; else left[a[i]] = (left[a[i]] || 0) + 1; }
+  for (let i = 0; i < a.length; i++) if (r[i] !== "ok" && left[g[i]]) { r[i] = "near"; left[g[i]]--; }
+  return r;
+}
+
+let tt;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("on"), 1600); }
+
+function renderSteps() {
+  $("steps").innerHTML = S.b.map((b, i) => {
+    const st = b.won ? "won" : b.done ? "lost" : "";
+    const txt = b.done ? (b.won ? b.g.length + "/6" : "X/6") : ANS[i].length + " letters";
+    return `<button class="step ${st} ${S.view === i ? "on" : ""}" data-i="${i}" type="button">${LABELS[i]} · ${txt}</button>`;
+  }).join("");
+}
+
+function renderBoard(lastFlip) {
+  const i = S.view, a = ANS[i], b = S.b[i], n = a.length;
+  const brd = $("board"); brd.style.setProperty("--n", n);
+  let html = "";
+  for (let r = 0; r < TRIES; r++) {
+    let cells = "";
+    if (r < b.g.length) {
+      const res = score(b.g[r], a);
+      cells = res.map((c, k) => `<div class="tile ${c}" style="animation-delay:${lastFlip && r === b.g.length - 1 ? k * 90 : 0}ms">${b.g[r][k]}</div>`).join("");
+    } else if (r === b.g.length && !b.done && i === S.cur) {
+      for (let k = 0; k < n; k++) cells += `<div class="tile ${input[k] ? "f" : ""}">${input[k] || ""}</div>`;
+    } else {
+      cells = `<div class="tile"></div>`.repeat(n);
+    }
+    html += `<div class="row" ${r === b.g.length ? 'id="active"' : ""}>${cells}</div>`;
+  }
+  brd.innerHTML = html;
+  $("label").textContent = i === S.cur && !b.done ? `${LABELS[i]} — ${n} letters, ${TRIES - b.g.length} tries left` : `${LABELS[i]} — ${b.won ? "solved!" : "out of tries"}`;
+  renderKeys();
+}
+
+const ROWS = ["qwertyuiop", "asdfghjkl", "+zxcvbnm-"];
+function renderKeys() {
+  const st = {}, rank = { no: 1, near: 2, ok: 3 }, b = S.b[S.view], a = ANS[S.view];
+  b.g.forEach(g => score(g, a).forEach((c, k) => { const L = g[k]; if (!st[L] || rank[c] > rank[st[L]]) st[L] = c; }));
+  $("kb").innerHTML = ROWS.map(r => `<div class="kr">${[...r].map(ch => {
+    if (ch === "+") return `<button class="k wide" data-k="enter" type="button">Enter</button>`;
+    if (ch === "-") return `<button class="k wide" data-k="back" type="button" aria-label="Delete">⌫</button>`;
+    const L = ch.toUpperCase();
+    return `<button class="k ${st[L] || ""}" data-k="${L}" type="button">${L}</button>`;
+  }).join("")}</div>`).join("");
+}
+
+function render(flip) { renderSteps(); renderBoard(flip); }
+
+function press(k) {
+  if (S.cur > 1) return;
+  if (S.view !== S.cur) { S.view = S.cur; render(); }
+  const a = ANS[S.cur], b = S.b[S.cur];
+  if (b.done) return;
+  if (k === "back") input = input.slice(0, -1);
+  else if (k === "enter") return submit();
+  else if (/^[A-Z]$/.test(k) && input.length < a.length) input += k;
+  renderBoard();
+}
+
+function submit() {
+  const i = S.cur, a = ANS[i], b = S.b[i];
+  if (input.length < a.length) {
+    toast(`Needs ${a.length} letters`);
+    const row = $("active"); if (row) { row.classList.remove("shake"); void row.offsetWidth; row.classList.add("shake"); }
+    return;
+  }
+  const g = input, res = score(g, a);
+  b.g.push(g); input = "";
+  log("guess", { board: LABELS[i], guess: g, attempt: b.g.length, pattern: res.map(c => c === "ok" ? "G" : c === "near" ? "Y" : "-").join("") });
+  if (g === a) { b.done = b.won = true; log("solved", { board: LABELS[i], attempt: b.g.length }); }
+  else if (b.g.length >= TRIES) { b.done = true; log("missed", { board: LABELS[i] }); }
+  save(); render(true);
+  if (b.done) {
+    const delay = a.length * 90 + 600;
+    if (i === 0) {
+      setTimeout(() => { toast(b.won ? "Got it! Now the middle name" : "On to the middle name"); S.cur = 1; S.view = 1; save(); render(); }, delay);
+    } else {
+      S.cur = 2; save();
+      setTimeout(finish, delay);
+    }
+  }
+}
+
+function emojiGrid(i) {
+  return S.b[i].g.map(g => score(g, ANS[i]).map(c => c === "ok" ? "🟩" : c === "near" ? "🟨" : "⬜").join("")).join("\n");
+}
+function shareText() {
+  let url = SHARE_URL;
+  if (!url) { try { if (window.top === window && /^https?:/.test(location.href)) url = location.href.split("#")[0]; } catch (e) {} }
+  const t = i => S.b[i].won ? S.b[i].g.length + "/6" : "X/6";
+  return `👶 Baby Name Wordle\n${LABELS[0]} ${t(0)}\n${emojiGrid(0)}\n\n${LABELS[1]} ${t(1)}\n${emojiGrid(1)}` + (url ? `\n\n${url}` : "");
+}
+
+const cap = w => w[0] + w.slice(1).toLowerCase();
+function finish(fresh = true) {
+  $("game").hidden = true; $("gate").hidden = true; $("done").hidden = false;
+  $("bigName").textContent = ANS.map(cap).join(" ");
+  const both = S.b.every(b => b.won), none = S.b.every(b => !b.won);
+  $("doneMsg").textContent = (S.name ? S.name + ", " : "") + (both ? "you guessed both names!" : none ? "now you know!" : "you got one of them!");
+  $("score").innerHTML = S.b.map((b, i) => `<div><b>${b.won ? b.g.length + "/6" : "X/6"}</b><span>${LABELS[i]}</span></div>`).join("");
+  $("shareText").textContent = shareText();
+  let st = "";
+  for (let k = 0; k < 26; k++) { const x = (k * 151) % 400, y = (k * 67) % 200, r = 1.5 + (k % 4); st += `<circle cx="${x}" cy="${y}" r="${r}"/>`; }
+  $("stars").innerHTML = st;
+  if (fresh) log("finished", { first: S.b[0].won ? S.b[0].g.length : "X", middle: S.b[1].won ? S.b[1].g.length : "X" });
+}
+
+$("gate").addEventListener("submit", e => {
+  e.preventDefault();
+  const v = $("who").value.trim(); if (!v) return;
+  S.name = v; save(); log("start");
+  $("gate").hidden = true; $("game").hidden = false; render();
+});
+$("kb").addEventListener("click", e => { const k = e.target.closest("[data-k]"); if (k) press(k.dataset.k); });
+$("steps").addEventListener("click", e => { const s = e.target.closest("[data-i]"); if (s) { S.view = +s.dataset.i; renderBoard(); renderSteps(); } });
+document.addEventListener("keydown", e => {
+  if ($("game").hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "Enter") { e.preventDefault(); press("enter"); }
+  else if (e.key === "Backspace") press("back");
+  else if (/^[a-zA-Z]$/.test(e.key)) press(e.key.toUpperCase());
+});
+$("copy").addEventListener("click", async () => {
+  const txt = shareText();
+  try { await navigator.clipboard.writeText(txt); toast("Copied — paste it in the family chat!"); }
+  catch (e) {
+    const r = document.createRange(); r.selectNodeContents($("shareText"));
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    toast("Selected — copy it from here");
+  }
+  log("shared");
+});
+
+if (S.name) {
+  $("gate").hidden = true;
+  if (S.cur > 1) finish(false);
+  else { $("game").hidden = false; render(); }
+}
+}
+</script>
+</body>
+</html>

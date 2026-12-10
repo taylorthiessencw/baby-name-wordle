@@ -69,7 +69,9 @@ header p{margin:6px 0 0;color:var(--mute)}
 <style>
 .game{display:flex;flex-direction:column;gap:14px;flex:1}
 .board{display:grid;gap:6px;width:min(100%,calc(var(--n)*58px));margin:0 auto;max-height:min(52dvh,430px);overflow-y:auto;padding:2px}
-.giveup{align-self:center;padding:8px 18px;min-height:44px}
+.actions{display:flex;gap:10px;justify-content:center}
+.giveup{padding:8px 18px;min-height:44px}
+.hint{margin:0 auto;max-width:420px;text-align:center;background:var(--card);border-radius:12px;padding:10px 14px;font-weight:600}
 .row{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px}
 .row.shake{animation:shake .35s}
 @keyframes shake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
@@ -89,8 +91,12 @@ header p{margin:6px 0 0;color:var(--mute)}
 <section class="game" id="game" hidden>
   <div class="steps" id="steps"></div>
   <p class="label" id="label"></p>
+  <p class="hint" id="hint" hidden></p>
   <div class="board" id="board"></div>
-  <button class="btn ghost giveup" id="giveup" type="button" hidden>I give up</button>
+  <div class="actions">
+    <button class="btn ghost giveup" id="hintBtn" type="button" hidden>Hint</button>
+    <button class="btn ghost giveup" id="giveup" type="button" hidden>I give up</button>
+  </div>
   <div class="kb" id="kb"></div>
 </section>
 
@@ -146,8 +152,10 @@ const SHARE_URL = "";
 
 const ENC = ["=UkUPR0TFhEV", "IBVRT9kS"]; // hidden so the answer isn't plain text in the page
 const ANS = ENC.map(s => atob(s.split("").reverse().join("")));
-const STORY = "=0lIuQWYkBycphGIltWasBCdzVnagwiLUBiLUBSYg82csFGIzlGIlhkIgwiIuUWbh5GI5xWatFmZgMXmAKublN3cllGaUBychx2Z19GRgIXZoRXYmRmbhJ3ZgUGdhxGIzlGagUmdpV2YlJHIvRHIu9Wa0Fmcl5WZnBycphGIm9GI0NncpZGIlhGdgMXagUGagwiblN3cllGaUBSZtFmbgQ3chxGIzlGaggGdpdlIgwiIuU2bKBiclhGdhZGZuFmcnBiclhGdvBycphGIt9mcmBycl12bjBCawV2cvpEIl1WYuBSZsRGZp1GIzlGSiACLi0Jgi7CZvdEIm9GI0ZWaHxJgiDycuFWZtBybzxWYgUWbh5GIlN3bodHIscXZoRHdh1EIyVGa0FmZk5WYydGIzlGaggGdpdHIn5WauFWZtByc0lGIzVmchh2cgUWbh5GI0NncpZGIzlGSiACLi4ycll2YhdWZsBCZuFGIzVmdpxGIud3bgIXalhGdgg2Z19mcoRHIlZWasBycphGIkV2czVGbiBSesBXZlRGI5RWYlJHbhBSZ2FGagQmbhBSbphGIlJ3bmVmYgUmbvdGIlZXYoBybodHIuVWbgUGa0Bicv52boByb0BCZlRnbhdHIldHIsUWbh5GIzlGagg2Z19mcoRFIdCo4uQ2bHBiZvBCdml2RcCo4gMnbhVWbg0JgiXmcvR2blhGVcCo4g4ibnl2clRGIzlGSgknYgwyZulWbpRHIzlGSg4WaUCo4k92Rg02byZGI0ZWanBSYgMXYgUmbvBSZsRHdpxGIzlGa0BCZlJWayN2clRGIlZXmAKeZ3BCL5Nmbh52ZlJHcgMXaoRHIm9GIn5Wau5WanVmYgUGa0BSZj5WaTJyW"; // the meaning of the name, hidden the same way
+const STORY = "==QXi4CZhRGIzlGagU2apxGI0NXdqBCLuQFIuQFIhBybzxWYgMXagUGSiACLi4SZtFmbgkHbp1WYmBycZCo4uV2czVWaoRFIzFGbnV3bEBiclhGdhZGZuFmcnBSZ0FGbgMXaoBSZ2lWZjVmcg8Gdg42bpRXYyVmbldGIzlGagY2bgQ3cylmZgUGa0BycpBSZoBCLuV2czVWaoRFIl1WYuBCdzFGbgMXaoBCa0l2ViACLi4SZvpEIyVGa0FmZk5WYydGIyVGa09GIzlGag02byZGIzVWbvNGIoBXZz9mSgUWbh5GIlxGZklWbgMXaIJCIsISnAKuLk92RgY2bgQnZpdEnAKOIn5WauFWZtBybzxWYgwCbllmbhhGdh5EIzlGIl1WYuBycZCo4yVGa0FmZk5WYydWL0FWZydGIzlGSiACLi0Jgi7CZvdEIm9GI0ZWaHxJgiDycuFWZtBybzxWYgUWbh5GIlN3bodHIscXZoRHdh1EIyVGa0FmZk5WYydGIzlGaggGdpdHIn5WauFWZtByc0lGIzVmchh2cgUWbh5GI0NncpZGIzlGSiACLi4ycll2YhdWZsBCZuFGIzVmdpxGIud3bgIXalhGdgg2Z19mcoRHIlZWasBycphGIkV2czVGbiBSesBXZlRGI5RWYlJHbhBSZ2FGagQmbhBSbphGIlJ3bmVmYgUmbvdGIlZXYoBybodHIuVWbgUGa0Bicv52boByb0BCZlRnbhdHIldHIsUWbh5GIzlGagg2Z19mcoRFIdCo4uQ2bHBiZvBCdml2RcCo4gMnbhVWbg0JgiXmcvR2blhGVcCo4g4ibnl2clRGIzlGSgknYgwyZulWbpRHIzlGSg4WaUCo4k92Rg02byZGI0ZWanBSYgMXYgUmbvBSZsRHdpxGIzlGa0BCZlJWayN2clRGIlZXmAKeZ3BCL5Nmbh52ZlJHcgMXaoRHIm9GIn5Wau5WanVmYgUGa0BSZj5WaTJyW"; // the meaning of the name, hidden the same way
 const LABELS = ["First name", "Middle name"];
+const HINT_AFTER = 2; // "Hint" appears after this many guesses
+const HINTS = ["This name is Greek for \u201cGift of God.\u201d", "This name is a family name on Taylor\u2019s side."];
 const GIVEUP_AFTER = 3, KEY = "baby-name-wordle-v1"; // "I give up" appears after this many guesses
 const $ = id => document.getElementById(id);
 const result = b => b.won ? b.g.length + (b.g.length === 1 ? " try" : " tries") : "gave up";
@@ -207,6 +215,8 @@ function renderBoard(lastFlip) {
   brd.scrollTop = brd.scrollHeight;
   $("label").textContent = active ? `${LABELS[i]} — ${n} letters · guess ${b.g.length + 1}` : `${LABELS[i]} — ${b.won ? "solved!" : "gave up"}`;
   $("giveup").hidden = !(active && b.g.length >= GIVEUP_AFTER);
+  $("hintBtn").hidden = !(active && !b.hint && b.g.length >= HINT_AFTER);
+  $("hint").hidden = !b.hint; $("hint").textContent = b.hint ? "Hint: " + HINTS[i] : "";
   renderKeys();
 }
 
@@ -306,6 +316,12 @@ $("gate").addEventListener("submit", e => {
   $("gate").hidden = true; $("game").hidden = false; render();
 });
 $("giveup").addEventListener("click", giveUp);
+$("hintBtn").addEventListener("click", () => {
+  const i = S.cur, b = S.b[i];
+  if (i > 1 || b.done || b.hint) return;
+  b.hint = true; save(); log("hint", { board: LABELS[i], attempt: b.g.length });
+  renderBoard();
+});
 $("kb").addEventListener("click", e => { const k = e.target.closest("[data-k]"); if (k) press(k.dataset.k); });
 $("steps").addEventListener("click", e => { const s = e.target.closest("[data-i]"); if (s) { S.view = +s.dataset.i; renderBoard(); renderSteps(); } });
 document.addEventListener("keydown", e => {
